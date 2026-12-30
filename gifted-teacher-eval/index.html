@@ -831,7 +831,8 @@ function reportHTML(r){
 }
 function visitFallback(v){
   const st=v.state; const inc=ELEMENTS.filter(e=>touched(e,st)); const o=overall(st);
-  const strengths=[], improvements=[], recs=[], gapPlan=[];
+  const strengths=[], improvements=[], recs=[], gapPlan=[], cands=[];
+  const LV_LBL={3:"وافق التوقعات",4:"تخطى التوقعات",5:"مثالي"};
   inc.forEach(e=>{
     const arr=st.ind[e.k]||[], L=st.lvl[e.k]||0, nm=e.name.replace(/^[\d.]+\s*/,"");
     const full=e.ind.filter((_,i)=>arr[i]===2), part=e.ind.map((t,i)=>arr[i]===1?i:-1).filter(i=>i>=0), miss=e.ind.filter((_,i)=>arr[i]===0);
@@ -840,17 +841,20 @@ function visitFallback(v){
     miss.forEach(t=>improvements.push(t+" ("+nm+")"));
     part.forEach(i=>improvements.push("استكمال شاهد: "+(e.ev?e.ev[i]:"")+" — "+e.ind[i]+" ("+nm+")"));
     if((L && L<=3) || miss.length || part.length) recs.push("«"+nm+"»: "+e.rec);
-    if(L && L<=2){
-      gapPlan.push({w:e.w, element:nm, level:L,
-        reasons: miss.length ? "عدم تحقق: "+miss.slice(0,3).join("؛ ") : (part.length?"شواهد ناقصة في: "+part.map(i=>e.ev?e.ev[i]:"").join("، "):"الأداء دون مستوى «وافق التوقعات» وفق سلم التقدير"),
+    if(L && L<=4){
+      const T=L<=2?3:L+1, TL=T===3?"«وافق التوقعات» (3)":"«"+LV_LBL[T]+"» ("+T+")";
+      cands.push({w:e.w, element:nm, level:L, target:T,
+        reasons: miss.length ? "عدم تحقق: "+miss.slice(0,3).join("؛ ") : (part.length?"شواهد ناقصة في: "+part.map(i=>e.ev?e.ev[i]:"").join("، "):(L<=2?"الأداء دون مستوى «وافق التوقعات» وفق سلم التقدير":"المؤشرات متحققة، والانتقال إلى مستوى "+TL+" يتطلب ممارسات أعلى وفق سلم التقدير")),
         strengths: full.slice(0,2).join("؛ ") || "—",
-        improvements: miss.concat(part.map(i=>e.ind[i])).join("؛ ") || "رفع الأداء إلى مستوى «وافق التوقعات»",
+        improvements: miss.concat(part.map(i=>e.ind[i])).join("؛ ") || "رفع الأداء إلى مستوى "+TL,
         steps:[
           {step:e.rec, duration:"الأسبوعان الأول والثاني", needs:"نماذج خطة الإجراءات", assignee:"معلم/ة الموهوبين", owner:"مدير/ة المدرسة", support:"مشرف/ة الموهوبين", indicator:"تحقق المؤشرات غير المتحققة بشواهد مكتملة", evidence:(e.ev||[]).filter((_,i)=>arr[i]===0||arr[i]===1).join("، ")||"شواهد العنصر"},
           {step:"مراجعة الشواهد المستكملة مع مدير/ة المدرسة وتقديم تغذية راجعة", duration:"نهاية الأسبوع الثالث", needs:"—", assignee:"معلم/ة الموهوبين", owner:"مدير/ة المدرسة", support:"مشرف/ة الموهوبين", indicator:"اكتمال الشواهد", evidence:"محضر المراجعة"},
-          {step:"زيارة متابعة لقياس التحسن في العنصر", duration:"نهاية الأسبوع الرابع", needs:"—", assignee:"معلم/ة الموهوبين", owner:"مشرف/ة الموهوبين", support:"—", indicator:"بلوغ مستوى «وافق التوقعات» (3) على الأقل", evidence:"تقرير زيارة المتابعة"}]});
+          {step:"زيارة متابعة لقياس التحسن في العنصر", duration:"نهاية الأسبوع الرابع", needs:"—", assignee:"معلم/ة الموهوبين", owner:"مشرف/ة الموهوبين", support:"—", indicator:"بلوغ مستوى "+TL+" على الأقل", evidence:"تقرير زيارة المتابعة"}]});
     }
   });
+  cands.forEach(g=>{ if(g.level<=2) gapPlan.push(g); });
+  if(!gapPlan.length){ cands.sort((a,b)=>(a.level-b.level)||(b.w-a.w)); cands.filter(g=>g.level===cands[0].level).slice(0,2).forEach(g=>gapPlan.push(g)); }
   gapPlan.sort((a,b)=>(a.level-b.level)||(b.w-a.w));
   const deferred = gapPlan.slice(4).map(g=>g.element);
   gapPlan.length = Math.min(gapPlan.length,4);
